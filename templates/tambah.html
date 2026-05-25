@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tambah Laporan Kerawanan - SiADa</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .form-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #2980b9;
+        }
+        .form-section h3 {
+            margin-top: 0;
+            color: #2c3e50;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .checkbox-group label {
+            margin-bottom: 0;
+            font-weight: normal;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        .p21-fields {
+            display: none;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #ddd;
+        }
+        .p21-fields.show {
+            display: block;
+        }
+        .coordinate-info {
+            background: #ecf0f1;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 14px;
+            transition: background 0.3s ease;
+        }
+        #map {
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 2px solid #ddd;
+            height: 400px;
+        }
+        .map-control-note {
+            background: #e8f4f8;
+            padding: 8px;
+            border-radius: 5px;
+            font-size: 12px;
+            margin-top: 8px;
+            text-align: center;
+        }
+        .form-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .form-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 13px;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+        textarea {
+            resize: vertical;
+        }
+        .required:after {
+            content: " *";
+            color: red;
+        }
+        .form-help {
+            font-size: 11px;
+            color: #7f8c8d;
+            margin-top: 3px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.2s ease;
+        }
+        .btn-primary {
+            background: #2980b9;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #1a5a7a;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #7f8c8d;
+            transform: translateY(-1px);
+        }
+        .alert {
+            padding: 12px 18px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .alert-success { background: #d4edda; color: #155724; border-left: 4px solid #28a745; }
+        .alert-danger { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
+        .alert-warning { background: #fff3cd; color: #856404; border-left: 4px solid #ffc107; }
+        
+        .leaflet-control-layers {
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+                gap: 10px;
+            }
+            #map {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2><i class="fas fa-plus-circle"></i> Tambah Laporan Kerawanan - SiADa</h2>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" id="formTambah" onsubmit="return validateForm()">
+            <!-- SECTION 1: DATA DASAR -->
+            <div class="form-section">
+                <h3><i class="fas fa-file-alt"></i> Data Dasar Laporan</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="required">Tanggal Aduan:</label>
+                        <input type="date" name="tanggal_aduan" id="tanggal_aduan" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Register/Nomor Kasus:</label>
+                        <input type="text" name="register" placeholder="Contoh: 11122025">
+                        <small class="form-help">Nomor register kasus (opsional)</small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="required">Tipologi Aduan:</label>
+                        <select name="tipologi" id="tipologi" required>
+                            <option value="">Pilih Tipologi</option>
+                            <option value="Perburuan">🦌 Perburuan</option>
+                            <option value="Pembalakan Liar">🌲 Pembalakan Liar</option>
+                            <option value="Perambahan">🌾 Perambahan</option>
+                            <option value="Peredaran">🚚 Peredaran</option>
+                            <option value="Pertambangan">⛏️ Pertambangan</option>
+                            <option value="Pembakaran">🔥 Pembakaran</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Jenis Pengadu:</label>
+                        <select name="aduan">
+                            <option value="">Pilih Jenis Pengadu</option>
+                            <option value="Masyarakat">Masyarakat</option>
+                            <option value="Instansi Pemerintah">Instansi Pemerintah</option>
+                            <option value="Lembaga Swadaya Masyarakat">LSM/Lembaga Swadaya Masyarakat</option>
+                            <option value="Perusahaan">Perusahaan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="required">Lokasi (nama wilayah):</label>
+                    <input type="text" name="lokasi" id="lokasi" placeholder="Contoh: Manggarai Barat, Labuan Bajo, dll" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Icon ID (untuk marker):</label>
+                    <input type="text" name="icon_id" placeholder="Contoh: O, KL, S, V, dll">
+                    <small class="form-help">Kode singkat untuk marker di peta</small>
+                </div>
+            </div>
+
+            <!-- SECTION 2: LOKASI PETA -->
+            <div class="form-section">
+                <h3><i class="fas fa-map-marker-alt"></i> Lokasi Geografis</h3>
+                <label class="required">Pilih Lokasi pada Peta:</label>
+                <div id="map"></div>
+                <div class="map-control-note">
+                    <i class="fas fa-info-circle"></i> Klik ikon 🌐 di pojok kanan atas untuk mengganti peta (Jalan/Satelit)
+                </div>
+                <div class="coordinate-info" id="coordInfo">
+                    <i class="fas fa-crosshairs"></i> Koordinat terpilih: 
+                    <span id="lat-display">Belum dipilih</span> (Latitude), 
+                    <span id="lng-display">Belum dipilih</span> (Longitude)
+                    <br>
+                    <small>💡 Klik pada peta untuk menentukan titik lokasi</small>
+                </div>
+                <input type="hidden" name="lat" id="lat" required>
+                <input type="hidden" name="lng" id="lng" required>
+            </div>
+
+            <!-- SECTION 3: DESKRIPSI -->
+            <div class="form-section">
+                <h3><i class="fas fa-pen-alt"></i> Deskripsi Aduan</h3>
+                <div class="form-group">
+                    <label class="required">Perihal Aduan / Trend:</label>
+                    <textarea name="perihal" id="perihal" rows="4" placeholder="Jelaskan secara detail kronologi kejadian..." required></textarea>
+                    <small class="form-help">Minimal 10 karakter</small>
+                </div>
+            </div>
+
+            <!-- SECTION 4: PENANGANAN -->
+            <div class="form-section">
+                <h3><i class="fas fa-tasks"></i> Penanganan</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tanggal Penanganan:</label>
+                        <input type="date" name="tanggal_penanganan" id="tanggal_penanganan">
+                        <small class="form-help">Kosongkan jika belum ditangani</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Status:</label>
+                        <select name="status" required>
+                            <option value="Proses">⚙️ Proses</option>
+                            <option value="Selesai">✅ Selesai</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Tindak Lanjut:</label>
+                    <textarea name="tindak_lanjut" rows="3" placeholder="Tindakan yang telah/sedang dilakukan..."></textarea>
+                </div>
+            </div>
+
+            <!-- SECTION 5: DATA P-21 -->
+            <div class="form-section">
+                <h3><i class="fas fa-gavel"></i> Status P-21 (Perkara Pidana)</h3>
+                <div class="checkbox-group">
+                    <input type="checkbox" name="status_p21" id="status_p21">
+                    <label for="status_p21">Centang jika kasus sudah masuk tahap P-21</label>
+                </div>
+
+                <div id="p21-fields" class="p21-fields">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tanggal P-21:</label>
+                            <input type="date" name="tanggal_p21">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Pelimpahan:</label>
+                            <input type="date" name="tanggal_pelimpahan">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Instansi Penerima P-21:</label>
+                            <input type="text" name="instansi_p21" placeholder="Contoh: Kejaksaan Negeri Manggarai Barat">
+                        </div>
+                        <div class="form-group">
+                            <label>Nomor Surat P-21:</label>
+                            <input type="text" name="nomor_p21" placeholder="Contoh: B-543/N.3.24/Eku.1/04/2026">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Stage P-21:</label>
+                            <select name="stage_p21">
+                                <option value="">Pilih Stage</option>
+                                <option value="suspected">🔍 Terduga (Suspected)</option>
+                                <option value="process">⚙️ Proses P-21</option>
+                                <option value="completed">✅ Completed / Selesai</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Catatan P-21:</label>
+                        <textarea name="catatan_p21" rows="2" placeholder="Catatan tambahan terkait proses P-21..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
+                <button type="submit" class="btn btn-primary" id="btnSubmit">
+                    <i class="fas fa-save"></i> Simpan Laporan
+                </button>
+                <a href="/" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Kembali</a>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ============================================
+        // PETA DENGAN MULTIPLE LAYER UNTUK FORM TAMBAH
+        // ============================================
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("DOM siap, menginisialisasi peta...");
+            
+            // 1. DEFINE BASE MAPS
+            var baseMaps = {
+                "🗺️ Peta Jalan": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap',
+                    maxZoom: 19
+                }),
+                "🛰️ Satelit (Esri)": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Esri',
+                    maxZoom: 19
+                }),
+                "🛰️ Satelit + Jalan": L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+                    attribution: 'CARTO',
+                    maxZoom: 19
+                })
+            };
+            
+            // 2. DEFAULT LAYER (Fokus ke Indonesia)
+            var defaultLayer = baseMaps["🗺️ Peta Jalan"];
+            
+            // 3. INISIALISASI PETA
+            var map = L.map('map', {
+                layers: [defaultLayer]
+            }).setView([-2.5489, 118.0149], 5);  // View center Indonesia
+            
+            // 4. TAMBAHKAN LAYER CONTROL
+            L.control.layers(baseMaps, null, {
+                position: 'topright',
+                collapsed: false
+            }).addTo(map);
+            
+            // 5. TAMBAHKAN SKALA
+            L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+            
+            // 6. TAMBAHKAN FULLSCREEN BUTTON
+            var fullscreenBtn = L.control({ position: 'topright' });
+            fullscreenBtn.onAdd = function(map) {
+                var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                div.innerHTML = '<a href="#" title="Fullscreen" style="background: white; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 16px;"><i class="fas fa-expand"></i></a>';
+                div.onclick = function(e) {
+                    var elem = document.getElementById('map');
+                    if (elem.requestFullscreen) elem.requestFullscreen();
+                    else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+                    else if (elem.msRequestFullscreen) elem.msRequestFullscreen();
+                    L.DomEvent.stopPropagation(div);
+                };
+                return div;
+            };
+            fullscreenBtn.addTo(map);
+            
+            // 7. TAMBAHKAN LOKASI USER
+            if (navigator.geolocation) {
+                var locateBtn = L.control({ position: 'topleft' });
+                locateBtn.onAdd = function(map) {
+                    var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                    div.innerHTML = '<a href="#" title="Lokasi Saya" style="background: white; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 16px;"><i class="fas fa-location-dot"></i></a>';
+                    div.onclick = function() {
+                        map.locate({ setView: true, maxZoom: 15 });
+                        L.DomEvent.stopPropagation(div);
+                    };
+                    return div;
+                };
+                locateBtn.addTo(map);
+            }
+            
+            // 8. VARIABEL MARKER
+            var selectedMarker = null;
+            var latInput = document.getElementById('lat');
+            var lngInput = document.getElementById('lng');
+            var latDisplay = document.getElementById('lat-display');
+            var lngDisplay = document.getElementById('lng-display');
+            var coordInfo = document.getElementById('coordInfo');
+            
+            // 9. KLIK PETA UNTUK MEMILIH TITIK
+            map.on('click', function(e) {
+                var lat = e.latlng.lat.toFixed(6);
+                var lng = e.latlng.lng.toFixed(6);
+                
+                latInput.value = lat;
+                lngInput.value = lng;
+                latDisplay.textContent = lat;
+                lngDisplay.textContent = lng;
+                
+                if (selectedMarker) {
+                    map.removeLayer(selectedMarker);
+                }
+                
+                selectedMarker = L.marker([lat, lng]).addTo(map)
+                    .bindPopup('📍 Titik Lokasi Terpilih<br>Lat: ' + lat + '<br>Lng: ' + lng)
+                    .openPopup();
+                    
+                coordInfo.style.background = '#d4edda';
+                setTimeout(function() {
+                    coordInfo.style.background = '#ecf0f1';
+                }, 1000);
+            });
+            
+            // 10. TOGGLE P21 FIELDS
+            var p21Checkbox = document.getElementById('status_p21');
+            var p21Fields = document.getElementById('p21-fields');
+            
+            if (p21Checkbox) {
+                p21Checkbox.addEventListener('change', function() {
+                    if (this.checked) {
+                        p21Fields.classList.add('show');
+                    } else {
+                        p21Fields.classList.remove('show');
+                        // Reset field P-21 saat checkbox dimatikan
+                        document.querySelectorAll('#p21-fields input, #p21-fields select, #p21-fields textarea').forEach(function(field) {
+                            if (field.type !== 'checkbox') {
+                                field.value = '';
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // 11. VALIDASI FORM
+            window.validateForm = function() {
+                var tanggalAduan = document.getElementById('tanggal_aduan').value;
+                var tipologi = document.getElementById('tipologi').value;
+                var lokasi = document.getElementById('lokasi').value;
+                var lat = document.getElementById('lat').value;
+                var lng = document.getElementById('lng').value;
+                var perihal = document.getElementById('perihal').value;
+                
+                // Validasi field required
+                if (!tanggalAduan) {
+                    alert('❌ Tanggal aduan harus diisi!');
+                    document.getElementById('tanggal_aduan').focus();
+                    return false;
+                }
+                if (!tipologi) {
+                    alert('❌ Tipologi aduan harus dipilih!');
+                    document.getElementById('tipologi').focus();
+                    return false;
+                }
+                if (!lokasi.trim()) {
+                    alert('❌ Lokasi harus diisi!');
+                    document.getElementById('lokasi').focus();
+                    return false;
+                }
+                if (!lat || !lng) {
+                    alert('❌ Silakan klik pada peta untuk menentukan titik lokasi!');
+                    return false;
+                }
+                
+                // Validasi koordinat
+                var latNum = parseFloat(lat);
+                var lngNum = parseFloat(lng);
+                if (isNaN(latNum) || isNaN(lngNum)) {
+                    alert('❌ Koordinat tidak valid!');
+                    return false;
+                }
+                if (latNum < -90 || latNum > 90) {
+                    alert('❌ Latitude tidak valid! (range -90 s/d 90)');
+                    return false;
+                }
+                if (lngNum < -180 || lngNum > 180) {
+                    alert('❌ Longitude tidak valid! (range -180 s/d 180)');
+                    return false;
+                }
+                
+                // Validasi panjang perihal
+                if (perihal.trim().length < 10) {
+                    alert('❌ Perihal aduan minimal 10 karakter!');
+                    document.getElementById('perihal').focus();
+                    return false;
+                }
+                
+                // Validasi tanggal
+                var tanggalPenanganan = document.getElementById('tanggal_penanganan').value;
+                if (tanggalPenanganan && tanggalPenanganan < tanggalAduan) {
+                    alert('⚠️ Tanggal penanganan tidak boleh lebih awal dari tanggal aduan!');
+                    document.getElementById('tanggal_penanganan').focus();
+                    return false;
+                }
+                
+                return true;
+            };
+            
+            // 12. SET TANGGAL DEFAULT (hari ini)
+            var today = new Date().toISOString().split('T')[0];
+            document.getElementById('tanggal_aduan').value = today;
+            
+            // 13. TAMPILKAN KOORDINAT MOUSE
+            var mouseCoordsDiv = document.createElement('div');
+            mouseCoordsDiv.style.position = 'absolute';
+            mouseCoordsDiv.style.bottom = '10px';
+            mouseCoordsDiv.style.right = '10px';
+            mouseCoordsDiv.style.background = 'rgba(0,0,0,0.6)';
+            mouseCoordsDiv.style.color = 'white';
+            mouseCoordsDiv.style.padding = '4px 8px';
+            mouseCoordsDiv.style.borderRadius = '4px';
+            mouseCoordsDiv.style.fontSize = '11px';
+            mouseCoordsDiv.style.fontFamily = 'monospace';
+            mouseCoordsDiv.style.zIndex = '1000';
+            mouseCoordsDiv.innerHTML = 'Kursor: -';
+            document.getElementById('map').appendChild(mouseCoordsDiv);
+            
+            map.on('mousemove', function(e) {
+                mouseCoordsDiv.innerHTML = `Kursor: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+            });
+            map.on('mouseout', function() {
+                mouseCoordsDiv.innerHTML = 'Kursor: -';
+            });
+            
+            console.log("Script tambah data selesai dimuat");
+        });
+    </script>
+</body>
+</html>

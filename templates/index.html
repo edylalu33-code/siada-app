@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EAi_Qu - Sistem Informasi Aduan Kerawanan</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .leaflet-control-layers {
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            background: white;
+            padding: 5px;
+        }
+        .leaflet-control-layers label {
+            font-size: 13px;
+            padding: 3px 8px;
+            cursor: pointer;
+        }
+        .leaflet-control-layers label:hover {
+            background: #f0f0f0;
+        }
+        
+        .kml-control {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            min-width: 220px;
+        }
+        .kml-control h4 {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            color: #2c3e50;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        .kml-control input[type="file"] {
+            width: 100%;
+            padding: 5px;
+            font-size: 11px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+        .kml-control button {
+            width: 100%;
+            padding: 6px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        .btn-kml-import { background: #27ae60; color: white; }
+        .btn-kml-clear { background: #e74c3c; color: white; }
+        .btn-kml-zoom { background: #2980b9; color: white; }
+        .kml-status { font-size: 10px; margin-top: 5px; text-align: center; }
+        .kml-status.success { color: #27ae60; }
+        .kml-status.error { color: #e74c3c; }
+        .kml-status.info { color: #2980b9; }
+        .layer-list {
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 11px;
+            border-top: 1px solid #eee;
+            margin-top: 5px;
+            padding-top: 5px;
+        }
+        .layer-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .layer-item .layer-name { cursor: pointer; flex: 1; }
+        .layer-item .layer-name:hover { color: #2980b9; }
+        .layer-item .remove-layer { color: #e74c3c; cursor: pointer; font-size: 10px; }
+        .layer-item .remove-layer:hover { color: #c0392b; }
+        
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .stat-card-mini {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+            text-align: center;
+            flex: 1;
+            min-width: 100px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        .stat-card-mini:hover { transform: translateY(-3px); }
+        .stat-card-mini .number { font-size: 24px; font-weight: bold; }
+        .stat-card-mini .label { font-size: 12px; opacity: 0.9; }
+        
+        .filter-box {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        /* BADGE STATUS HUKUM */
+        .badge-p21 {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            min-width: 90px;
+        }
+        .badge-p21-yes {
+            background: #27ae60;
+            color: white;
+        }
+        .badge-p21-yes i { margin-right: 4px; }
+        
+        .badge-p21-pra {
+            background: #f39c12;
+            color: white;
+        }
+        .badge-p21-pra i { margin-right: 4px; }
+        
+        .badge-p21-non-pidana {
+            background: #16a085;
+            color: white;
+        }
+        .badge-p21-non-pidana i { margin-right: 4px; }
+        
+        .badge-p21-proses {
+            background: #95a5a6;
+            color: white;
+        }
+        .badge-p21-proses i { margin-right: 4px; }
+        
+        .badge-proses { background: #fff3cd; color: #856404; }
+        .badge-selesai { background: #d4edda; color: #155724; }
+        
+        .stage-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+        }
+        .stage-completed { background: #d4edda; color: #155724; }
+        .stage-process { background: #fff3cd; color: #856404; }
+        .stage-suspected { background: #f8d7da; color: #721c24; }
+        
+        .table-wrapper { overflow-x: auto; margin: 20px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background: #2c3e50; color: white; padding: 10px; white-space: nowrap; }
+        td { padding: 8px 10px; border-bottom: 1px solid #ecf0f1; }
+        .aksi { white-space: nowrap; }
+        .aksi a { margin: 0 3px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-size: 11px; }
+        .btn-detail { background: #3498db; color: white; }
+        .btn-edit { background: #f39c12; color: white; }
+        .btn-hapus { background: #e74c3c; color: white; }
+        .btn-info { background: #1abc9c; color: white; }
+        .btn-danger { background: #e74c3c; color: white; }
+        .btn-kml { background: #2c3e50; color: white; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; }
+        
+        /* USER MENU STYLES */
+        .user-menu-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            gap: 5px;
+            background: linear-gradient(135deg, #ecf0f1 0%, #bdc3c7 100%);
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 10px 20px;
+        }
+
+        .img-logo img {
+            width: 70px;
+            height: auto;
+            display: block;
+        }
+
+        .header-text {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0 10px;
+        }
+
+        .header-text h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
+            line-height: 1.2;
+            color: #2c3e50;
+        }
+
+        .header-text h3 {
+            margin: 3px 0 0 0;
+            font-size: 13px;
+            color: #34495e;
+            font-weight: 500;
+        }
+
+        .header-text h4 {
+            margin: 2px 0 0 0;
+            font-size: 11px;
+            color: #7f8c8d;
+            font-weight: 400;
+        }
+        
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            padding: 8px 20px;
+            border-radius: 40px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .user-menu i {
+            font-size: 16px;
+            color: #27ae60;
+        }
+        .user-name {
+            color: white;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        .user-menu .btn-user {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 12px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+        .user-menu .btn-user:hover {
+            background: #27ae60;
+            transform: translateY(-2px);
+        }
+        .btn-login {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: white;
+            padding: 8px 10px;
+            border-radius: 30px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: inline-block;
+        }
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(39,174,96,0.3);
+        }
+        .btn-group-header {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        #map { height: 550px; border-radius: 10px; margin-bottom: 20px; border: 2px solid #ddd; }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .map-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; color: #666; }
+        .current-coords { background: #f8f9fa; padding: 5px 10px; border-radius: 5px; font-family: monospace; }
+        
+        /* LEGENDA SIMPLE - TIDAK MENGGANGGU PANDANGAN */
+        .simple-legend {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 6px 10px;
+            border-radius: 6px;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+            font-size: 10px;
+            line-height: 1.4;
+            min-width: 130px;
+            backdrop-filter: blur(2px);
+        }
+        .simple-legend strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 10px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 2px;
+        }
+        .simple-legend .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 3px;
+        }
+        .simple-legend .marker-box {
+            width: 12px;
+            height: 12px;
+            margin-right: 6px;
+            flex-shrink: 0;
+        }
+        .simple-legend .marker-circle { border-radius: 50%; }
+        .simple-legend .marker-diamond { 
+            transform: rotate(45deg); 
+            width: 10px;
+            height: 10px;
+            border-radius: 1px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            width: 350px;
+            max-width: 90%;
+        }
+        
+        @media (max-width: 768px) {
+            th, td { font-size: 11px; padding: 5px; }
+            .stats-bar { flex-direction: column; }
+            #map { height: 350px; }
+            .user-menu-container { flex-direction: column; gap: 15px; }
+            .user-menu { flex-wrap: wrap; justify-content: center; }
+            .header-text h1 { font-size: 16px; }
+            .header-text h3 { font-size: 11px; }
+            .simple-legend { font-size: 9px; min-width: 110px; padding: 4px 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- USER MENU SECTION -->
+        <div class="user-menu-container">
+            <div class="img-logo">
+                 <img src="/static/gakkumhut.png" alt="Logo">
+            </div>
+             <div class="header-text">
+                <h1>EAi_Qu - Peta Aduan Kerawanan Kawasan</h1>
+                <h3>Balai Gakkum Kehutanan Jabalnusra</h3>
+                <h4>Seksi Wilayah III Manggarai Barat</h4>
+            </div>
+            
+            <div class="btn-group-header">
+                {% if current_user.is_authenticated %}
+                    <div class="user-menu">
+                        <i class="fas fa-user-shield"></i>
+                        <span class="user-name">{{ current_user.username }}</span>
+                        <a href="{{ url_for('auth.change_password') }}" class="btn-user">
+                            <i class="fas fa-key"></i> Ganti Password
+                        </a>
+                        <a href="{{ url_for('auth.logout') }}" class="btn-user">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
+                    </div>
+                {% else %}
+                    <a href="{{ url_for('auth.login') }}" class="btn-login">
+                        <i class="fas fa-lock"></i> Login Admin
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- BUTTON GROUP -->
+        <div class="btn-group">
+            <a href="/dashboard" class="btn btn-primary"><i class="fas fa-chart-line"></i> Dashboard</a>
+            {% if current_user.is_authenticated %}
+                <a href="/tambah" class="btn btn-success"><i class="fas fa-plus"></i> Tambah Laporan</a>
+            {% endif %}
+            <a href="/export/csv" class="btn btn-info"><i class="fas fa-download"></i> CSV</a>
+            <a href="/export/excel" class="btn btn-success"><i class="fas fa-file-excel"></i> Excel</a>
+            <a href="/cetak{% if filter_tipologi %}?filter_tipologi={{ filter_tipologi }}{% endif %}{% if filter_status %}&filter_status={{ filter_status }}{% endif %}{% if filter_stage_p21 %}&filter_stage_p21={{ filter_stage_p21 }}{% endif %}" 
+               class="btn btn-warning" target="_blank"><i class="fas fa-print"></i> Cetak</a>
+            <button id="btnKmlModal" class="btn btn-kml"><i class="fas fa-file-upload"></i> Import KML</button>
+        </div>
+
+        <!-- MODAL IMPORT KML -->
+        <div id="kmlModal" class="modal">
+            <div class="modal-content">
+                <h3 style="margin:0 0 15px 0;"><i class="fas fa-file-upload"></i> Import KML/KMZ</h3>
+                <input type="file" id="kmlFileInput" accept=".kml,.kmz" style="width:100%; padding:8px; margin-bottom:15px;">
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <button id="importKmlBtn" style="flex:1; padding:8px; background:#27ae60; color:white; border:none; border-radius:6px;">Import</button>
+                    <button id="clearKmlBtn" style="flex:1; padding:8px; background:#e74c3c; color:white; border:none; border-radius:6px;">Hapus</button>
+                    <button id="zoomToKmlBtn" style="flex:1; padding:8px; background:#2980b9; color:white; border:none; border-radius:6px;">Zoom</button>
+                </div>
+                <div id="kmlStatus" style="font-size:11px; padding:8px; border-radius:6px; text-align:center; background:#d1ecf1; color:#0c5460;">📁 Siap import file KML/KMZ</div>
+                <div id="layerListModal" style="display:none; margin-top:10px;">
+                    <div style="font-weight:bold; margin-bottom:5px;">Layer diimport:</div>
+                    <div id="layerListContent"></div>
+                </div>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- STATS BAR -->
+        <div class="stats-bar">
+            <div class="stat-card-mini">
+                <div class="number">{{ laporan|length }}</div>
+                <div class="label">Total Laporan</div>
+            </div>
+            <div class="stat-card-mini" style="background: linear-gradient(135deg, #f39c12, #e67e22);">
+                <div class="number">{{ laporan|selectattr('status', 'equalto', 'Proses')|list|length }}</div>
+                <div class="label">Masih Proses</div>
+            </div>
+            <div class="stat-card-mini" style="background: linear-gradient(135deg, #27ae60, #2ecc71);">
+                <div class="number">{{ laporan|selectattr('status', 'equalto', 'Selesai')|list|length }}</div>
+                <div class="label">Selesai</div>
+            </div>
+            <div class="stat-card-mini" style="background: linear-gradient(135deg, #9b59b6, #8e44ad);">
+                <div class="number">{{ laporan|selectattr('status_p21', 'equalto', 1)|list|length }}</div>
+                <div class="label">P-21</div>
+            </div>
+        </div>
+
+        <!-- FILTER BOX -->
+        <div class="filter-box">
+            <form method="GET" action="/">
+                <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-end;">
+                    <div>
+                        <label><i class="fas fa-tag"></i> Tipologi:</label>
+                        <select name="filter_tipologi">
+                            <option value="">Semua</option>
+                            <option value="Perburuan" {% if filter_tipologi == 'Perburuan' %}selected{% endif %}>🦌 Perburuan</option>
+                            <option value="Pembalakan Liar" {% if filter_tipologi == 'Pembalakan Liar' %}selected{% endif %}>🌲 Pembalakan Liar</option>
+                            <option value="Perambahan" {% if filter_tipologi == 'Perambahan' %}selected{% endif %}>🌾 Perambahan</option>
+                            <option value="Peredaran" {% if filter_tipologi == 'Peredaran' %}selected{% endif %}>🚚 Peredaran</option>
+                            <option value="Pertambangan" {% if filter_tipologi == 'Pertambangan' %}selected{% endif %}>⛏️ Pertambangan</option>
+                            <option value="Pembakaran" {% if filter_tipologi == 'Pembakaran' %}selected{% endif %}>🔥 Pembakaran</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label><i class="fas fa-chart-simple"></i> Status:</label>
+                        <select name="filter_status">
+                            <option value="">Semua</option>
+                            <option value="Proses" {% if filter_status == 'Proses' %}selected{% endif %}>⚙️ Proses</option>
+                            <option value="Selesai" {% if filter_status == 'Selesai' %}selected{% endif %}>✅ Selesai</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label><i class="fas fa-gavel"></i> Status Hukum:</label>
+                        <select name="filter_stage_p21">
+                            <option value="">Semua</option>
+                            <option value="none" {% if filter_stage_p21 == 'none' %}selected{% endif %}>📋 Non-Pidana</option>
+                            <option value="suspected" {% if filter_stage_p21 == 'suspected' %}selected{% endif %}>🔍 Terduga</option>
+                            <option value="process" {% if filter_stage_p21 == 'process' %}selected{% endif %}>⚖️ Pra-P21</option>
+                            <option value="completed" {% if filter_stage_p21 == 'completed' %}selected{% endif %}>✅ P-21</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-filter"><i class="fas fa-search"></i> Filter</button>
+                        <a href="/" class="btn btn-reset"><i class="fas fa-undo"></i> Reset</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- MAP INFO -->
+        <div class="map-info">
+            <div><i class="fas fa-info-circle"></i> Klik ikon 🌐 untuk ganti peta</div>
+            <div class="current-coords" id="mouseCoords">Kursor: -</div>
+        </div>
+
+        <!-- MAP -->
+        <div id="map"></div>
+
+        <!-- TABLE -->
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Register</th>
+                        <th>Tgl Aduan</th>
+                        <th>Tipologi</th>
+                        <th>Lokasi</th>
+                        <th>Status</th>
+                        <th>Status Hukum</th>
+                        <th>Stage</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in laporan %}
+                    <tr>
+                        <td>{{ item.id }}</td>
+                        <td>{{ item.register or '-' }}</td>
+                        <td>{{ item.tanggal_aduan }}</td>
+                        <td>
+                            <span class="badge badge-tipologi">
+                                {% if item.tipologi == 'Perburuan' %}🦌
+                                {% elif item.tipologi == 'Pembalakan Liar' %}🌲
+                                {% elif item.tipologi == 'Perambahan' %}🌾
+                                {% elif item.tipologi == 'Peredaran' %}🚚
+                                {% elif item.tipologi == 'Pertambangan' %}⛏️
+                                {% elif item.tipologi == 'Pembakaran' %}🔥
+                                {% endif %}
+                                {{ item.tipologi }}
+                            </span>
+                        </td>
+                        <td>{{ item.lokasi[:30] }}{% if item.lokasi|length > 30 %}...{% endif %}</td>
+                        <td>
+                            <span class="badge {% if item.status == 'Proses' %}badge-proses{% else %}badge-selesai{% endif %}">
+                                {% if item.status == 'Proses' %}⚙️ Proses{% else %}✅ Selesai{% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            {% set legal = get_legal_status(item) %}
+                            <span class="badge-p21 {{ legal.class }}">
+                                <i class="fas {% if legal.label == 'P-21' %}fa-gavel{% elif legal.label == 'Pra-P21' %}fa-balance-scale{% elif legal.label == 'Non-Pidana' %}fa-check-circle{% else %}fa-clock{% endif %}"></i>
+                                {{ legal.label }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if item.stage_p21 %}
+                                <span class="stage-badge 
+                                    {% if item.stage_p21 == 'completed' %}stage-completed
+                                    {% elif item.stage_p21 == 'process' %}stage-process
+                                    {% elif item.stage_p21 == 'suspected' %}stage-suspected
+                                    {% endif %}">
+                                    {% if item.stage_p21 == 'completed' %}✅
+                                    {% elif item.stage_p21 == 'process' %}⚙️
+                                    {% elif item.stage_p21 == 'suspected' %}🔍
+                                    {% endif %}
+                                    {{ item.stage_p21 }}
+                                </span>
+                            {% else %}
+                                <span style="color:#999;">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="aksi">
+                            <a href="/detail/{{ item.id }}" class="btn-detail"><i class="fas fa-eye"></i></a>
+                            {% if current_user.is_authenticated %}
+                                <a href="/edit/{{ item.id }}" class="btn-edit"><i class="fas fa-edit"></i></a>
+                                <a href="/hapus/{{ item.id }}" class="btn-hapus" onclick="return confirm('Yakin hapus?')"><i class="fas fa-trash"></i></a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center;">
+                            Belum ada data laporan. 
+                            {% if current_user.is_authenticated %}
+                                <a href="/tambah">Tambah laporan</a>
+                            {% else %}
+                                Login admin untuk menambah laporan
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tmcw/togeojson@5.8.1/dist/togeojson.umd.min.js"></script>
+
+    <script>
+        // ============================================
+        // KONFIGURASI PETA LENGKAP
+        // ============================================
+        
+        var baseMaps = {
+            "🗺️ Peta Jalan": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 19
+            }),
+            "🛰️ Satelit (Esri)": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Esri',
+                maxZoom: 19
+            }),
+            "🛰️ Satelit + Jalan": L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+                attribution: 'CARTO',
+                maxZoom: 19
+            })
+        };
+        
+        var defaultLayer = baseMaps["🗺️ Peta Jalan"];
+        var map = L.map('map', { layers: [defaultLayer], zoomControl: true }).setView([-2.5489, 118.0149], 5);
+        
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        L.control.layers(baseMaps, null, { position: 'topright', collapsed: false }).addTo(map);
+        L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+        
+        var mouseCoordsDiv = document.getElementById('mouseCoords');
+        map.on('mousemove', function(e) {
+            mouseCoordsDiv.innerHTML = `<i class="fas fa-map-marker-alt"></i> ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+        });
+        map.on('mouseout', function() { mouseCoordsDiv.innerHTML = 'Kursor: -'; });
+        
+        if (navigator.geolocation) {
+            var locateControl = L.control({ position: 'topleft' });
+            locateControl.onAdd = function(map) {
+                var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                div.innerHTML = '<a href="#" title="Lokasi Saya" style="background: white; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 16px;"><i class="fas fa-location-dot"></i></a>';
+                div.onclick = function() { map.locate({ setView: true, maxZoom: 15 }); L.DomEvent.stopPropagation(div); };
+                return div;
+            };
+            locateControl.addTo(map);
+        }
+        
+        // ============================================
+        // LEGENDA SIMPLE - TIDAK MENGGANGGU PANDANGAN
+        // ============================================
+        var legend = L.control({ position: 'bottomleft' });
+        legend.onAdd = function(map) {
+            var div = L.DomUtil.create('div', 'simple-legend');
+            div.innerHTML = `
+                <strong><i class="fas fa-info-circle"></i> Legenda</strong>
+                <div class="legend-item"><div class="marker-box marker-diamond" style="background:#27ae60;"></div> P-21</div>
+                <div class="legend-item"><div class="marker-box marker-circle" style="background:#f39c12;"></div> Pra-P21</div>
+                <div class="legend-item"><div class="marker-box marker-circle" style="background:#16a085;"></div> Non-Pidana</div>
+                <div class="legend-item"><div class="marker-box marker-circle" style="background:#95a5a6;"></div> Proses</div>
+            `;
+            return div;
+        };
+        legend.addTo(map);
+        
+        // Fullscreen
+        var fullscreenControl = L.control({ position: 'topright' });
+        fullscreenControl.onAdd = function(map) {
+            var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+            div.innerHTML = '<a href="#" title="Fullscreen" style="background: white; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;"><i class="fas fa-expand"></i></a>';
+            div.onclick = function() {
+                var elem = document.getElementById('map');
+                if (elem.requestFullscreen) elem.requestFullscreen();
+                else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+                else if (elem.msRequestFullscreen) elem.msRequestFullscreen();
+                L.DomEvent.stopPropagation(div);
+            };
+            return div;
+        };
+        fullscreenControl.addTo(map);
+        
+        // ============================================
+        // FUNGSI MARKER BERDASARKAN STATUS HUKUM
+        // ============================================
+        
+        function getMarkerColorByLegalStatus(item) {
+            if (item.status_p21 == 1) {
+                return '#27ae60';  // Hijau untuk P-21
+            } else if (item.stage_p21 == 'process') {
+                return '#f39c12';  // Oranye untuk Pra-P21
+            } else if (item.status == 'Selesai' && item.status_p21 == 0) {
+                return '#16a085';  // Teal untuk Non-Pidana
+            } else {
+                return '#95a5a6';  // Abu-abu untuk Proses biasa
+            }
+        }
+        
+        function getMarkerIconByLegalStatus(item, color) {
+            if (item.status_p21 == 1) {
+                // Marker BERLIAN untuk P-21
+                return L.divIcon({
+                    className: 'custom-marker',
+                    html: '<div style="background-color: ' + color + '; width: 14px; height: 14px; border-radius: 2px; border: 2px solid white; transform: rotate(45deg); box-shadow: 0 0 4px rgba(0,0,0,0.5);"></div>',
+                    iconSize: [18, 18],
+                    popupAnchor: [0, -9]
+                });
+            } else {
+                // Marker LINGKARAN untuk non-P21
+                return L.divIcon({
+                    className: 'custom-marker',
+                    html: '<div style="background-color: ' + color + '; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 4px rgba(0,0,0,0.5);"></div>',
+                    iconSize: [16, 16],
+                    popupAnchor: [0, -8]
+                });
+            }
+        }
+        
+        // ============================================
+        // MARKER DATA LAPORAN DENGAN CLUSTER
+        // ============================================
+        
+        var markers = L.markerClusterGroup({
+            spiderfyOnMaxZoom: true,
+            showCoverageOnHover: false,
+            zoomToBoundsOnClick: true,
+            maxClusterRadius: 80
+        });
+        
+        var laporanData = {{ laporan | tojson | safe }};
+        
+        for (var i = 0; i < laporanData.length; i++) {
+            var item = laporanData[i];
+            
+            if (!item.lat || !item.lng || isNaN(item.lat) || isNaN(item.lng)) {
+                continue;
+            }
+            
+            // Tentukan status hukum untuk popup
+            var legalStatusText = '';
+            var legalStatusIcon = '';
+            if (item.status_p21 == 1) {
+                legalStatusText = 'P-21';
+                legalStatusIcon = '⚖️';
+            } else if (item.stage_p21 == 'process') {
+                legalStatusText = 'Pra-P21';
+                legalStatusIcon = '⚙️';
+            } else if (item.status == 'Selesai' && item.status_p21 == 0) {
+                legalStatusText = 'Non-Pidana';
+                legalStatusIcon = '✅';
+            } else {
+                legalStatusText = 'Proses';
+                legalStatusIcon = '⏳';
+            }
+            
+            var popupContent = '<div style="min-width: 200px;">' +
+                '<div style="font-weight: bold; border-bottom: 1px solid #ddd; margin-bottom: 5px; padding-bottom: 3px;">' +
+                '<i class="fas fa-exclamation-triangle"></i> ' + (item.tipologi || '-') + '</div>' +
+                '<div><i class="fas fa-map-marker-alt"></i> <strong>Lokasi:</strong> ' + (item.lokasi || '-') + '</div>' +
+                '<div><i class="fas fa-calendar"></i> <strong>Tanggal:</strong> ' + (item.tanggal_aduan || '-') + '</div>';
+            
+            if (item.register) {
+                popupContent += '<div><i class="fas fa-hashtag"></i> <strong>Register:</strong> ' + item.register + '</div>';
+            }
+            
+            popupContent += '<div><i class="fas fa-gavel"></i> <strong>Status Hukum:</strong> ' + legalStatusIcon + ' ' + legalStatusText + '</div>' +
+                '<hr style="margin: 5px 0;">' +
+                '<a href="/detail/' + item.id + '" style="display: inline-block; background: #2980b9; color: white; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-size: 11px;"><i class="fas fa-eye"></i> Detail</a>' +
+                '</div>';
+            
+            var markerColor = getMarkerColorByLegalStatus(item);
+            var markerIcon = getMarkerIconByLegalStatus(item, markerColor);
+            
+            var marker = L.marker([item.lat, item.lng], { icon: markerIcon })
+                .bindPopup(popupContent);
+            
+            markers.addLayer(marker);
+        }
+        
+        map.addLayer(markers);
+        
+        // Zoom ke bounds jika ada data
+        if (laporanData.length > 0) {
+            var bounds = [];
+            for (var i = 0; i < laporanData.length; i++) {
+                var item = laporanData[i];
+                if (item.lat && item.lng && !isNaN(item.lat) && !isNaN(item.lng)) {
+                    bounds.push([item.lat, item.lng]);
+                }
+            }
+            if (bounds.length > 0) {
+                map.fitBounds(bounds);
+            }
+        }
+        
+        // ============================================
+        // MODAL IMPORT KML
+        // ============================================
+        
+        var modal = document.getElementById('kmlModal');
+        var btnModal = document.getElementById('btnKmlModal');
+        var kmzLayers = [];
+        var kmlFeatureGroup = L.featureGroup().addTo(map);
+        
+        btnModal.onclick = function() {
+            modal.classList.add('show');
+        };
+        
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.classList.remove('show');
+            }
+        };
+        
+        function updateLayerListModal() {
+            var container = document.getElementById('layerListModal');
+            var content = document.getElementById('layerListContent');
+            if (kmzLayers.length > 0) {
+                container.style.display = 'block';
+                content.innerHTML = '';
+                kmzLayers.forEach(function(layer, index) {
+                    var item = document.createElement('div');
+                    item.style.display = 'flex';
+                    item.style.justifyContent = 'space-between';
+                    item.style.padding = '5px 0';
+                    item.style.borderBottom = '1px solid #f0f0f0';
+                    item.innerHTML = '<span style="cursor:pointer; color:#2980b9;" data-index="' + index + '"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:' + layer.color + ';margin-right:6px;"></span> ' + (layer.name || 'Layer ' + (index+1)) + '</span><span style="color:#e74c3c; cursor:pointer;" data-index="' + index + '"><i class="fas fa-times-circle"></i></span>';
+                    content.appendChild(item);
+                });
+                
+                document.querySelectorAll('#layerListContent span[data-index]').forEach(function(el) {
+                    el.addEventListener('click', function() {
+                        var idx = parseInt(this.dataset.index);
+                        if (el.style.color === 'rgb(231, 76, 60)') {
+                            if (kmzLayers[idx]) {
+                                kmlFeatureGroup.removeLayer(kmzLayers[idx].layer);
+                                kmzLayers.splice(idx, 1);
+                                updateLayerListModal();
+                                if (kmzLayers.length === 0) container.style.display = 'none';
+                            }
+                        } else {
+                            if (kmzLayers[idx] && kmzLayers[idx].layer.getBounds().isValid()) {
+                                map.fitBounds(kmzLayers[idx].layer.getBounds());
+                            }
+                        }
+                    });
+                });
+            } else {
+                container.style.display = 'none';
+            }
+        }
+        
+        function getRandomColor() {
+            var colors = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+        
+        function importFile(file) {
+            var statusDiv = document.getElementById('kmlStatus');
+            if (!file) return;
+            statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+            statusDiv.style.background = '#d1ecf1';
+            var reader = new FileReader();
+            reader.onload = function(evt) {
+                var processPromise = file.name.toLowerCase().endsWith('.kmz') ?
+                    JSZip.loadAsync(evt.target.result).then(function(zip) {
+                        for (var f in zip.files) if (f.toLowerCase().endsWith('.kml')) return zip.files[f].async('string');
+                        throw new Error('Tidak ada file KML');
+                    }).then(function(kmlStr) { return toGeoJSON.kml(new DOMParser().parseFromString(kmlStr, 'text/xml')); }) :
+                    Promise.resolve(toGeoJSON.kml(new DOMParser().parseFromString(evt.target.result, 'text/xml')));
+                
+                processPromise.then(function(geojson) {
+                    var color = getRandomColor();
+                    var layer = L.geoJSON(geojson, {
+                        style: { color: color, weight: 3, opacity: 0.8, fillColor: color, fillOpacity: 0.3 },
+                        pointToLayer: function(f, ll) { return L.circleMarker(ll, { radius: 6, fillColor: color, color: color, weight: 2, fillOpacity: 0.7 }); }
+                    });
+                    kmzLayers.push({ name: file.name.replace(/\.(kml|kmz)$/i, ''), layer: layer, color: color });
+                    kmlFeatureGroup.addLayer(layer);
+                    updateLayerListModal();
+                    if (kmzLayers.length === 1 && layer.getBounds().isValid()) map.fitBounds(layer.getBounds());
+                    statusDiv.innerHTML = '✅ Berhasil import ' + (geojson.features?.length || 0) + ' fitur';
+                    statusDiv.style.background = '#d4edda';
+                    statusDiv.style.color = '#155724';
+                    setTimeout(() => { statusDiv.innerHTML = '📁 ' + kmzLayers.length + ' layer aktif'; statusDiv.style.background = '#d1ecf1'; statusDiv.style.color = '#0c5460'; }, 2000);
+                }).catch(function(e) { statusDiv.innerHTML = '❌ Error: ' + e.message; statusDiv.style.background = '#f8d7da'; statusDiv.style.color = '#721c24'; });
+            };
+            file.name.toLowerCase().endsWith('.kmz') ? reader.readAsArrayBuffer(file) : reader.readAsText(file);
+        }
+        
+        document.getElementById('importKmlBtn').onclick = function() {
+            var file = document.getElementById('kmlFileInput').files[0];
+            if (file) { importFile(file); }
+            else { var s = document.getElementById('kmlStatus'); s.innerHTML = '⚠️ Pilih file terlebih dahulu'; s.style.background = '#fff3cd'; s.style.color = '#856404'; }
+        };
+        document.getElementById('clearKmlBtn').onclick = function() {
+            kmzLayers.forEach(l => kmlFeatureGroup.removeLayer(l.layer));
+            kmzLayers = [];
+            updateLayerListModal();
+            var s = document.getElementById('kmlStatus'); s.innerHTML = '🗑️ Semua layer dihapus'; s.style.background = '#fff3cd'; s.style.color = '#856404';
+        };
+        document.getElementById('zoomToKmlBtn').onclick = function() {
+            if (kmzLayers.length === 0) return;
+            var bounds = L.latLngBounds();
+            kmzLayers.forEach(l => { if (l.layer.getBounds().isValid()) bounds.extend(l.layer.getBounds()); });
+            if (bounds.isValid()) map.fitBounds(bounds);
+        };
+        
+        console.log('✅ Peta siap dengan ' + markers.getLayers().length + ' marker');
+    </script>
+</body>
+</html>

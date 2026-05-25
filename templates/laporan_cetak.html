@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Cetak Laporan SiADa</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        /* Style untuk tampilan layar */
+        @media screen {
+            body {
+                background: #f0f2f5;
+                padding: 20px;
+                font-family: 'Segoe UI', Arial, sans-serif;
+            }
+            .print-container {
+                max-width: 1200px;
+                margin: 0 auto;
+                background: white;
+                padding: 30px;
+                border-radius: 12px;
+                box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            }
+            .btn-print {
+                background: #2980b9;
+                color: white;
+                border: none;
+                padding: 10px 25px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 14px;
+                margin-bottom: 20px;
+                margin-right: 10px;
+            }
+            .btn-print:hover {
+                background: #1a5a7a;
+            }
+            .btn-back {
+                background: #95a5a6;
+                color: white;
+                text-decoration: none;
+                padding: 10px 25px;
+                border-radius: 6px;
+                display: inline-block;
+            }
+            .btn-back:hover {
+                background: #7f8c8d;
+            }
+        }
+        
+        /* Style untuk cetak */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                padding: 0;
+                margin: 0;
+                background: white;
+            }
+            .print-container {
+                padding: 0;
+                margin: 0;
+            }
+            table {
+                page-break-inside: avoid;
+            }
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            @page {
+                size: A4;
+                margin: 1.5cm;
+            }
+        }
+        
+        /* Style umum */
+        .print-container {
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #2c3e50;
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .header h1 {
+            font-size: 22px;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .header h2 {
+            font-size: 16px;
+            color: #2980b9;
+            margin-bottom: 10px;
+        }
+        
+        .header .date {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            text-align: center;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2980b9;
+        }
+        
+        .stat-label {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .filter-info {
+            background: #e9ecef;
+            padding: 10px 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        
+        .summary-section {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .summary-card {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .summary-card h4 {
+            margin-bottom: 10px;
+            color: #2c3e50;
+            font-size: 13px;
+        }
+        
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 11px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 10px;
+        }
+        
+        th {
+            background: #2c3e50;
+            color: white;
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #34495e;
+        }
+        
+        td {
+            padding: 6px 8px;
+            border: 1px solid #dee2e6;
+            vertical-align: top;
+        }
+        
+        tbody tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        
+        .footer {
+            margin-top: 25px;
+            text-align: center;
+            font-size: 9px;
+            color: #95a5a6;
+            border-top: 1px solid #dee2e6;
+            padding-top: 12px;
+        }
+        
+        .badge-proses {
+            color: #e67e22;
+            font-weight: bold;
+        }
+        
+        .badge-selesai {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .summary-section {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="print-container">
+        <!-- Tombol aksi (tidak muncul saat cetak) -->
+        <div class="no-print" style="text-align: center; margin-bottom: 20px;">
+            <button onclick="window.print()" class="btn-print">
+                <i class="fas fa-print"></i> Cetak / Simpan PDF
+            </button>
+            <a href="/" class="btn-back">
+                <i class="fas fa-arrow-left"></i> Kembali
+            </a>
+        </div>
+        
+        <!-- KOP LAPORAN -->
+        <div class="header">
+            <h1>SISTEM INFORMASI ADUAN KERAWANAN KAWASAN</h1>
+            <h2>SiADa - Laporan Data Kerawanan</h2>
+            <div class="date">Tanggal Cetak: {{ info_cetak.tanggal_cetak }}</div>
+        </div>
+        
+        <!-- STATISTIK RINGKAS -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number">{{ info_cetak.total_data }}</div>
+                <div class="stat-label">Total Laporan</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ info_cetak.jumlah_proses }}</div>
+                <div class="stat-label">Masih Proses</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ info_cetak.jumlah_selesai }}</div>
+                <div class="stat-label">Selesai</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ info_cetak.jumlah_p21 }}</div>
+                <div class="stat-label">Sudah P-21</div>
+            </div>
+        </div>
+        
+        <!-- FILTER YANG DIGUNAKAN -->
+        <div class="filter-info">
+            <strong><i class="fas fa-filter"></i> Filter yang diterapkan:</strong><br>
+            📌 Tipologi: {{ info_cetak.filter_tipologi }} | 
+            📌 Status: {{ info_cetak.filter_status }} | 
+            📌 Stage P-21: {{ info_cetak.filter_stage }}
+        </div>
+        
+        <!-- RINGKASAN PER TIPOLOGI -->
+        <div class="summary-section">
+            <div class="summary-card">
+                <h4><i class="fas fa-chart-pie"></i> Ringkasan per Tipologi</h4>
+                {% for tipologi, jumlah in info_cetak.tipologi_summary.items() %}
+                <div class="summary-item">
+                    <span>
+                        {% if tipologi == 'Perburuan' %}🦌
+                        {% elif tipologi == 'Pembalakan Liar' %}🌲
+                        {% elif tipologi == 'Perambahan' %}🌾
+                        {% elif tipologi == 'Peredaran' %}🚚
+                        {% elif tipologi == 'Pertambangan' %}⛏️
+                        {% elif tipologi == 'Pembakaran' %}🔥
+                        {% endif %}
+                        {{ tipologi }}
+                    </span>
+                    <span><strong>{{ jumlah }}</strong> kasus</span>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="summary-card">
+                <h4><i class="fas fa-chart-line"></i> Ringkasan Status</h4>
+                <div class="summary-item">
+                    <span>📋 Total Laporan</span>
+                    <span><strong>{{ info_cetak.total_data }}</strong></span>
+                </div>
+                <div class="summary-item">
+                    <span>⚙️ Masih Proses</span>
+                    <span><strong>{{ info_cetak.jumlah_proses }}</strong> ({{ "%.1f"|format((info_cetak.jumlah_proses / info_cetak.total_data * 100) if info_cetak.total_data > 0 else 0) }}%)</span>
+                </div>
+                <div class="summary-item">
+                    <span>✅ Selesai</span>
+                    <span><strong>{{ info_cetak.jumlah_selesai }}</strong> ({{ "%.1f"|format((info_cetak.jumlah_selesai / info_cetak.total_data * 100) if info_cetak.total_data > 0 else 0) }}%)</span>
+                </div>
+                <div class="summary-item">
+                    <span>⚖️ Sudah P-21</span>
+                    <span><strong>{{ info_cetak.jumlah_p21 }}</strong> ({{ "%.1f"|format((info_cetak.jumlah_p21 / info_cetak.total_data * 100) if info_cetak.total_data > 0 else 0) }}%)</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- TABEL DATA -->
+        <table>
+            <thead>
+                <tr>
+                    <th width="5%">No</th>
+                    <th width="10%">Register</th>
+                    <th width="10%">Tanggal</th>
+                    <th width="12%">Tipologi</th>
+                    <th width="20%">Lokasi</th>
+                    <th width="25%">Perihal</th>
+                    <th width="8%">Status</th>
+                    <th width="5%">P-21</th>
+                    <th width="5%">Stage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in laporan %}
+                <tr>
+                    <td class="text-center">{{ loop.index }}</td>
+                    <td>{{ item.register or '-' }}</td>
+                    <td>{{ item.tanggal_aduan }}</td>
+                    <td>{{ item.tipologi }}</td>
+                    <td>{{ item.lokasi[:40] }}{% if item.lokasi|length > 40 %}...{% endif %}</td>
+                    <td>{{ item.perihal[:60] }}{% if item.perihal|length > 60 %}...{% endif %}</td>
+                    <td class="text-center">
+                        {% if item.status == 'Proses' %}
+                            <span class="badge-proses">⚙️ Proses</span>
+                        {% else %}
+                            <span class="badge-selesai">✅ Selesai</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">{% if item.status_p21 == 1 %}✅{% else %}❌{% endif %}</td>
+                    <td class="text-center">{{ item.stage_p21 or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 30px;">Tidak ada data laporan</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- FOOTER -->
+        <div class="footer">
+            <i class="fas fa-print"></i> Dicetak dari Sistem Informasi Aduan Kerawanan Kawasan (SiADa) - {{ info_cetak.tanggal_cetak }}
+        </div>
+    </div>
+    
+    <script>
+        // Otomatis buka dialog cetak jika ada parameter auto_print
+        if (window.location.search.includes('auto_print=true')) {
+            window.print();
+        }
+    </script>
+</body>
+</html>
